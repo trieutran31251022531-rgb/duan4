@@ -1,0 +1,492 @@
+
+
+import streamlit as st
+import pandas as pd
+import numpy as np
+
+
+from sklearn.linear_model import LinearRegression
+from sklearn.preprocessing import StandardScaler
+from sklearn.model_selection import train_test_split
+from sklearn.metrics import (
+    mean_absolute_error,
+    mean_squared_error,
+    r2_score
+)
+
+
+
+st.set_page_config(
+    page_title="Dự đoán GPA Sinh Viên",
+    page_icon="🎓",
+    layout="wide"
+)
+
+
+st.markdown("""
+<style>
+
+
+.main-title{
+    font-size:2.5rem;
+    font-weight:700;
+    color:#1a73e8;
+}
+
+
+.subtitle{
+    color:gray;
+    margin-bottom:25px;
+}
+
+
+.section-header{
+    font-size:1.2rem;
+    font-weight:bold;
+    color:#1a73e8;
+    margin-top:15px;
+    margin-bottom:10px;
+}
+
+
+.result-box{
+    background:linear-gradient(135deg,#1a73e8,#0d47a1);
+    padding:35px;
+    border-radius:20px;
+    text-align:center;
+    color:white;
+}
+
+
+.result-box h1{
+    font-size:3rem;
+    margin:0;
+}
+
+
+.result-box p{
+    font-size:1rem;
+    opacity:0.9;
+}
+
+
+</style>
+""", unsafe_allow_html=True)
+
+
+@st.cache_data
+def load_and_train():
+
+
+
+    df = pd.read_csv("gpa_data.csv")
+
+
+    df.columns = df.columns.str.replace('\ufeff', '')
+    df.columns = df.columns.str.strip()
+
+
+
+    year_map = {
+        "Năm nhất": 1,
+        "Năm hai": 2,
+        "Năm ba": 3,
+        "Năm bốn": 4
+    }
+
+
+    df["NĂM"] = df["NĂM"].map(year_map)
+
+
+
+    cols = [
+        "NGOÀI GIỜ",
+        "LÀM THÊM",
+        "CLB",
+        "NGỦ",
+        "TỈ LỆ HỌC",
+        "HTH",
+        "MẠNG XÃ HỘI",
+        "SỐ MÔN",
+        "GPA"
+    ]
+
+
+    for col in cols:
+        df[col] = pd.to_numeric(df[col], errors="coerce")
+
+
+
+    df.dropna(inplace=True)
+
+
+
+    feature_cols = [
+        "NĂM",
+        "NGOÀI GIỜ",
+        "LÀM THÊM",
+        "CLB",
+        "NGỦ",
+        "TỈ LỆ HỌC",
+        "HTH",
+        "MẠNG XÃ HỘI",
+        "SỐ MÔN"
+    ]
+
+
+    X = df[feature_cols].values
+    y = df["GPA"].values
+
+
+
+    scaler = StandardScaler()
+    X_scaled = scaler.fit_transform(X)
+
+
+    X_train, X_test, y_train, y_test = train_test_split(
+        X_scaled,
+        y,
+        test_size=0.2,
+        random_state=42
+    )
+
+
+
+    model = LinearRegression()
+    model.fit(X_train, y_train)
+
+
+
+    y_pred = model.predict(X_test)
+
+
+
+    metrics = {
+        "MAE": mean_absolute_error(y_test, y_pred),
+        "RMSE": np.sqrt(mean_squared_error(y_test, y_pred)),
+        "R²": r2_score(y_test, y_pred)
+    }
+
+
+    return model, scaler, metrics
+
+
+model, scaler, metrics = load_and_train()
+
+
+st.markdown(
+    '<div class="main-title">🎓 Dự đoán GPA Sinh Viên</div>',
+    unsafe_allow_html=True
+)
+
+
+st.markdown(
+    '<div class="subtitle">Nhập thói quen học tập để dự đoán GPA</div>',
+    unsafe_allow_html=True
+)
+
+
+col1, col2 = st.columns([1, 1])
+
+with col1:
+
+
+    st.markdown(
+        '<div class="section-header">📋 Thông tin học tập</div>',
+        unsafe_allow_html=True
+    )
+
+
+    nam = st.selectbox(
+        "Bạn đang là sinh viên năm mấy?",
+        ["Năm nhất", "Năm hai", "Năm ba", "Năm bốn"]
+    )
+
+
+    ngoai_gio_option = st.selectbox(
+        "Trung bình mỗi tuần bạn học bao nhiêu giờ ngoài giờ lên lớp?",
+        [
+            "< 5 giờ",
+            "5–10 giờ",
+            "10–15 giờ",
+            "15–20 giờ",
+            "> 20 giờ"
+        ]
+    )
+
+
+    ngoai_gio_map = {
+        "< 5 giờ": 1,
+        "5–10 giờ": 2,
+        "10–15 giờ": 3,
+        "15–20 giờ": 4,
+        "> 20 giờ": 5
+    }
+
+
+    ngoai_gio = ngoai_gio_map[ngoai_gio_option]
+
+
+    lam_them_option = st.selectbox(
+        "Bạn có làm thêm không?",
+        [
+            "Không",
+            "Có, dưới 20 giờ/tuần",
+            "Có, trên 20 giờ/tuần"
+        ]
+    )
+
+
+    lam_them_map = {
+        "Không": 1,
+        "Có, dưới 20 giờ/tuần": 2,
+        "Có, trên 20 giờ/tuần": 3
+    }
+
+
+    lam_them = lam_them_map[lam_them_option]
+
+
+
+    clb_option = st.selectbox(
+        "Bạn có tham gia câu lạc bộ không?",
+        [
+            "Không",
+            "Có"
+        ]
+    )
+
+
+    clb = 1 if clb_option == "Có" else 0
+
+
+    ngu_option = st.selectbox(
+        "Trung bình bạn ngủ bao nhiêu tiếng/ngày?",
+        [
+            "< 5 tiếng",
+            "5–6 tiếng",
+            "6–7 tiếng",
+            "7–8 tiếng",
+            "> 8 tiếng"
+        ]
+    )
+
+
+    ngu_map = {
+        "< 5 tiếng": 1,
+        "5–6 tiếng": 2,
+        "6–7 tiếng": 3,
+        "7–8 tiếng": 4,
+        "> 8 tiếng": 5
+    }
+
+
+    ngu = ngu_map[ngu_option]
+
+
+    ti_le_hoc_option = st.selectbox(
+        "Tỉ lệ đi học của bạn khoảng bao nhiêu?",
+        [
+            "< 50%",
+            "50–70%",
+            "70–90%",
+            "90–100%"
+        ]
+    )
+
+
+    ti_le_hoc_map = {
+        "< 50%": 1,
+        "50–70%": 2,
+        "70–90%": 3,
+        "90–100%": 4
+    }
+
+
+    ti_le_hoc = ti_le_hoc_map[ti_le_hoc_option]
+
+
+
+    hth_option = st.selectbox(
+        "Bạn thường học theo hình thức nào?",
+        [
+            "Chủ yếu tự học",
+            "Chủ yếu học nhóm",
+            "Kết hợp cả hai"
+        ]
+    )
+
+
+    hth_map = {
+        "Chủ yếu tự học": 1,
+        "Chủ yếu học nhóm": 2,
+        "Kết hợp cả hai": 3
+    }
+
+
+    hth = hth_map[hth_option]
+
+
+
+    mang_xh_option = st.selectbox(
+        "Trung bình mỗi ngày bạn dùng mạng xã hội bao lâu?",
+        [
+            "< 1 giờ",
+            "1–3 giờ",
+            "3–5 giờ",
+            "> 5 giờ"
+        ]
+    )
+
+
+    mang_xh_map = {
+        "< 1 giờ": 1,
+        "1–3 giờ": 2,
+        "3–5 giờ": 3,
+        "> 5 giờ": 4
+    }
+
+
+    mang_xh = mang_xh_map[mang_xh_option]
+
+
+    so_mon_option = st.selectbox(
+        "Hiện tại bạn đang học bao nhiêu môn?",
+        [
+            "1–3 môn",
+            "4–5 môn",
+            "6–7 môn",
+            "> 7 môn"
+        ]
+    )
+
+
+    so_mon_map = {
+        "1–3 môn": 1,
+        "4–5 môn": 2,
+        "6–7 môn": 3,
+        "> 7 môn": 4
+    }
+
+
+    so_mon = so_mon_map[so_mon_option]
+
+
+    predict_btn = st.button(
+        "🔮 Dự đoán GPA",
+        type="primary",
+        use_container_width=True
+    )
+
+
+
+with col2:
+
+
+    if predict_btn:
+
+
+        year_map = {
+            "Năm nhất": 1,
+            "Năm hai": 2,
+            "Năm ba": 3,
+            "Năm bốn": 4
+        }
+
+
+        X_new = np.array([[
+            year_map[nam],
+            ngoai_gio,
+            lam_them,
+            clb,
+            ngu,
+            ti_le_hoc,
+            hth,
+            mang_xh,
+            so_mon
+        ]])
+
+
+
+        X_new_scaled = scaler.transform(X_new)
+
+
+
+        predicted = model.predict(X_new_scaled)[0]
+
+
+        predicted = max(1, min(5, predicted))
+
+
+
+        if predicted < 2:
+            gpa_text = "< 2.0"
+        elif predicted < 3:
+            gpa_text = "2.0 – 2.5"
+        elif predicted < 4:
+            gpa_text = "2.5 – 3.0"
+        elif predicted < 4.5:
+            gpa_text = "3.0 – 3.5"
+        else:
+            gpa_text = "> 3.5"
+
+
+
+        st.markdown(
+            f"""
+            <div class="result-box">
+                <p>📊 GPA dự đoán</p>
+                <h1>{gpa_text}</h1>
+            </div>
+            """,
+            unsafe_allow_html=True
+        )
+
+
+
+        with st.expander("📈 Chỉ số mô hình"):
+
+
+            mc1, mc2, mc3 = st.columns(3)
+
+
+            mc1.metric(
+                "MAE",
+                f"{metrics['MAE']:.3f}"
+            )
+
+
+            mc2.metric(
+                "RMSE",
+                f"{metrics['RMSE']:.3f}"
+            )
+
+
+            mc3.metric(
+                "R²",
+                f"{metrics['R²']:.3f}"
+            )
+
+
+
+        with st.expander("📋 Thông tin đã nhập"):
+
+
+            st.write("Năm học:", nam)
+            st.write("Ngoài giờ:", ngoai_gio_option)
+            st.write("Làm thêm:", lam_them_option)
+            st.write("CLB:", clb_option)
+            st.write("Ngủ:", ngu_option)
+            st.write("Tỉ lệ học:", ti_le_hoc_option)
+            st.write("HTH:", hth_option)
+            st.write("Mạng xã hội:", mang_xh_option)
+            st.write("Số môn:", so_mon_option)
+
+
+    else:
+
+
+        st.info(
+            "👈 Nhập dữ liệu bên trái rồi nhấn 'Dự đoán GPA'"
+        )
+
